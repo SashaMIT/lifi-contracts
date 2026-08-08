@@ -906,6 +906,7 @@ contract NEARIntentsFacetTest is TestBaseFacet, TestNearIntentsBackendSig {
     function test_PositiveSlippageRefundedToRefundRecipient() public {
         bridgeData.hasSourceSwaps = true;
         address refundRecipient = address(0xBEEF);
+        nearIntentsRefundRecipient = refundRecipient;
 
         // Build a swap that produces MORE USDC than bridgeData.minAmount
         delete swapData;
@@ -943,7 +944,7 @@ contract NEARIntentsFacetTest is TestBaseFacet, TestNearIntentsBackendSig {
         vm.startPrank(USER_SENDER);
         dai.approve(address(diamond), swapData[0].fromAmount);
 
-        // Generate nearData with custom refund recipient
+        // Generate nearData with custom refund recipient bound into the EIP-712 digest
         NEARIntentsFacet.NEARIntentsData
             memory customNearData = _generateValidNearData(
                 TEST_DEPOSIT_ADDRESS,
@@ -952,7 +953,6 @@ contract NEARIntentsFacetTest is TestBaseFacet, TestNearIntentsBackendSig {
                 TEST_QUOTE_ID,
                 990 * 10 ** 6
             );
-        customNearData.refundRecipient = refundRecipient;
 
         // Compute exact expected positive slippage (deterministic on pinned fork)
         uint256[] memory amountsOut = uniswap.getAmountsOut(
@@ -996,6 +996,51 @@ contract NEARIntentsFacetTest is TestBaseFacet, TestNearIntentsBackendSig {
             expectedPositiveSlippage,
             "Refund recipient should receive exact positive slippage"
         );
+    }
+
+    function testRevert_RefundRecipientNotBoundInSignature() public {
+        bridgeData.hasSourceSwaps = true;
+
+        NEARIntentsFacet.NEARIntentsData
+            memory customNearData = _generateValidNearData(
+                TEST_DEPOSIT_ADDRESS,
+                bridgeData,
+                block.chainid,
+                TEST_QUOTE_ID,
+                990 * 10 ** 6
+            );
+        // Attacker swaps the fund sink after backend signed the quote.
+        customNearData.refundRecipient = address(0xBEEF);
+
+        vm.startPrank(USER_SENDER);
+        dai.approve(address(diamond), swapData[0].fromAmount);
+        vm.expectRevert(InvalidSignature.selector);
+        nearIntentsFacet.swapAndStartBridgeTokensViaNEARIntents(
+            bridgeData,
+            swapData,
+            customNearData
+        );
+        vm.stopPrank();
+    }
+
+    function testRevert_ZeroRefundRecipient() public {
+        nearIntentsRefundRecipient = address(0);
+        validNearData = _generateValidNearData(
+            TEST_DEPOSIT_ADDRESS,
+            bridgeData,
+            block.chainid,
+            TEST_QUOTE_ID,
+            990 * 10 ** 6
+        );
+
+        vm.startPrank(USER_SENDER);
+        usdc.approve(address(diamond), bridgeData.minAmount);
+        vm.expectRevert(InvalidConfig.selector);
+        nearIntentsFacet.startBridgeTokensViaNEARIntents(
+            bridgeData,
+            validNearData
+        );
+        vm.stopPrank();
     }
 
     function test_NonEVMBridgeWithNativeTokens() public {

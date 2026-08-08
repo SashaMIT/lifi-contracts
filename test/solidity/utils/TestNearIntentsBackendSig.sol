@@ -10,9 +10,9 @@ import { TestEIP712 } from "./TestEIP712.sol";
 /// @notice Payload-specific signature helpers for `NEARIntentsFacet` tests.
 abstract contract TestNearIntentsBackendSig is TestEIP712, LiFiData {
     // EIP-712 typehash for NEARIntentsPayload:
-    // keccak256("NEARIntentsPayload(bytes32 transactionId,uint256 minAmount,bytes32 receiver,address depositAddress,uint256 destinationChainId,address sendingAssetId,uint256 deadline,bytes32 quoteId,uint256 minAmountOut)")
+    // keccak256("NEARIntentsPayload(bytes32 transactionId,uint256 minAmount,bytes32 receiver,address depositAddress,uint256 destinationChainId,address sendingAssetId,uint256 deadline,bytes32 quoteId,uint256 minAmountOut,address refundRecipient)")
     bytes32 internal constant NEARINTENTS_PAYLOAD_TYPEHASH =
-        0x26e3f312476209e792e713eef13bd95c5da5292aba26e299c7d8e7c647d7903e;
+        0x871d22b219902bcecb4bc57d1f79d0a6d9b27f0036cdfd32b2aed9a607d670f7;
 
     string internal constant NEAR_DOMAIN_NAME = "LI.FI NEAR Intents Facet";
     string internal constant EIP712_VERSION = "1";
@@ -36,6 +36,7 @@ abstract contract TestNearIntentsBackendSig is TestEIP712, LiFiData {
         uint256 deadline;
         bytes32 quoteId;
         uint256 minAmountOut;
+        address refundRecipient;
     }
 
     function _buildDomainSeparator(
@@ -65,7 +66,8 @@ abstract contract TestNearIntentsBackendSig is TestEIP712, LiFiData {
                     _payload.sendingAssetId,
                     _payload.deadline,
                     _payload.quoteId,
-                    _payload.minAmountOut
+                    _payload.minAmountOut,
+                    _payload.refundRecipient
                 )
             );
     }
@@ -77,7 +79,7 @@ abstract contract TestNearIntentsBackendSig is TestEIP712, LiFiData {
         bytes32 _quoteId,
         uint256 _minAmountOut,
         bytes32 _nonEvmReceiver
-    ) internal pure returns (NEARIntentsPayload memory) {
+    ) internal view returns (NEARIntentsPayload memory) {
         bytes32 receiverBytes32 = _bridgeData.receiver == NON_EVM_ADDRESS
             ? _nonEvmReceiver
             : bytes32(uint256(uint160(_bridgeData.receiver)));
@@ -92,7 +94,8 @@ abstract contract TestNearIntentsBackendSig is TestEIP712, LiFiData {
                 sendingAssetId: _bridgeData.sendingAssetId,
                 deadline: _deadline,
                 quoteId: _quoteId,
-                minAmountOut: _minAmountOut
+                minAmountOut: _minAmountOut,
+                refundRecipient: nearIntentsRefundRecipient
             });
     }
 

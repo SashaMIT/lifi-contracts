@@ -17,7 +17,7 @@ import { InvalidConfig, InvalidNonEVMReceiver } from "../Errors/GenericErrors.so
 /// @notice WARNING: This facet does NOT support fee-on-transfer tokens (e.g., SafeMoon, PAXG).
 ///         Using such tokens will result in the quote ID being consumed without proper bridging,
 ///         as the contract does not validate destination balances after transfer.
-/// @custom:version 1.0.0
+/// @custom:version 1.0.1
 contract NEARIntentsFacet is
     ILiFi,
     ReentrancyGuard,
@@ -31,9 +31,9 @@ contract NEARIntentsFacet is
     bytes32 internal constant NAMESPACE =
         keccak256("com.lifi.facets.nearintents");
 
-    // EIP-712 typehash for NEARIntentsPayload: keccak256("NEARIntentsPayload(bytes32 transactionId,uint256 minAmount,bytes32 receiver,address depositAddress,uint256 destinationChainId,address sendingAssetId,uint256 deadline,bytes32 quoteId,uint256 minAmountOut)");
+    // EIP-712 typehash for NEARIntentsPayload: keccak256("NEARIntentsPayload(bytes32 transactionId,uint256 minAmount,bytes32 receiver,address depositAddress,uint256 destinationChainId,address sendingAssetId,uint256 deadline,bytes32 quoteId,uint256 minAmountOut,address refundRecipient)");
     bytes32 private constant NEARINTENTS_PAYLOAD_TYPEHASH =
-        0x26e3f312476209e792e713eef13bd95c5da5292aba26e299c7d8e7c647d7903e;
+        0x871d22b219902bcecb4bc57d1f79d0a6d9b27f0036cdfd32b2aed9a607d670f7;
 
     /// @notice The address of the backend signer that is authorized to sign the NEARIntentsPayload
     address internal immutable BACKEND_SIGNER;
@@ -136,6 +136,10 @@ contract NEARIntentsFacet is
             _nearData.nonEVMReceiver == bytes32(0)
         ) {
             revert InvalidNonEVMReceiver();
+        }
+
+        if (_nearData.refundRecipient == address(0)) {
+            revert InvalidConfig();
         }
 
         _;
@@ -291,7 +295,8 @@ contract NEARIntentsFacet is
                 _bridgeData.sendingAssetId,
                 _nearData.deadline,
                 _nearData.quoteId,
-                _nearData.minAmountOut
+                _nearData.minAmountOut,
+                _nearData.refundRecipient
             )
         );
 
